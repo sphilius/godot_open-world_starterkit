@@ -342,7 +342,10 @@ func _check_blend_shapes(meshes: Array[MeshInstance3D], source_state: GLTFState)
 func _check_skeletons(meshes: Array[MeshInstance3D], skeletons: Array[Skeleton3D]) -> void:
 	var max_bones: Variant = spec.get("max_bones")
 	if skeletons.is_empty():
-		if max_bones != null:
+		var skinned := meshes.filter(func(m: MeshInstance3D) -> bool: return m.skin != null)
+		if not skinned.is_empty():
+			add(FAIL, "skeleton", "%d skinned mesh(es) but no Skeleton3D in the scene" % skinned.size())
+		elif max_bones != null:
 			add(FAIL, "skeleton", "no Skeleton3D, but the spec expects a rig")
 		return
 	var used := {}
@@ -440,6 +443,7 @@ func _check_animations(players: Array[AnimationPlayer], source_state: GLTFState)
 	names.sort()
 	facts.animations = names
 	var required: Array = spec.get("animations", [])
+	_check_dropped_clips(clips, source_state)
 	if clips.is_empty():
 		if not required.is_empty():
 			add(FAIL, "animations", "no animations imported; expected %s" % ", ".join(PackedStringArray(required)))
@@ -452,14 +456,6 @@ func _check_animations(players: Array[AnimationPlayer], source_state: GLTFState)
 		add(FAIL, "animations", "missing clip(s) %s; imported: %s" % [", ".join(missing), ", ".join(PackedStringArray(names))])
 	else:
 		add(PASS, "animations", "%d clip(s): %s" % [names.size(), ", ".join(PackedStringArray(names))])
-	if source_state != null:
-		var dropped: PackedStringArray = []
-		for gltf_animation in source_state.get_animations():
-			var original := gltf_animation.original_name if not gltf_animation.original_name.is_empty() else gltf_animation.resource_name
-			if not original.is_empty() and not _has_clip(clips, original):
-				dropped.append(original)
-		if not dropped.is_empty():
-			add(FAIL, "animations", "in the file but not imported: %s" % ", ".join(dropped))
 	var must_loop: Array = spec.get("loops", [])
 	var must_not_loop: Array = spec.get("no_loops", [])
 	for clip_name: String in names:
@@ -480,6 +476,19 @@ func _check_animations(players: Array[AnimationPlayer], source_state: GLTFState)
 		if loops or should_loop:
 			_check_seam(player, animation, label)
 		_check_root_motion(player, animation, label)
+
+
+## Clips the file has that the import lost (all of them, with animation/import off).
+func _check_dropped_clips(clips: Dictionary, source_state: GLTFState) -> void:
+	if source_state == null:
+		return
+	var dropped: PackedStringArray = []
+	for gltf_animation in source_state.get_animations():
+		var original := gltf_animation.original_name if not gltf_animation.original_name.is_empty() else gltf_animation.resource_name
+		if not original.is_empty() and not _has_clip(clips, original):
+			dropped.append(original)
+	if not dropped.is_empty():
+		add(FAIL, "animations", "in the file but not imported: %s" % ", ".join(dropped))
 
 
 func _has_clip(clips: Dictionary, original: String) -> bool:

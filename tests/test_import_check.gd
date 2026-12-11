@@ -147,3 +147,10 @@ func test_facing_and_length() -> void:
 	check_eq(_levels(right_way, "facing"), PackedStringArray([ImportCheck.PASS]), "-Z-facing rig")
 	var too_long: RefCounted = ImportCheck.new({"length": [0.9, 1.4]}).run(add_to_stage(_box_asset()))
 	check(ImportCheck.FAIL in _levels(too_long, "scale"), "0.5 m long box passed a 0.9–1.4 m length")
+
+
+func test_skin_without_skeleton_fails() -> void:
+	var root := _box_asset()
+	(root.get_node("Body") as MeshInstance3D).skin = Skin.new()
+	var check: RefCounted = ImportCheck.new().run(add_to_stage(root))
+	check(ImportCheck.FAIL in _levels(check, "skeleton"), "skinned mesh with no skeleton passed:\n" + _messages(check))
