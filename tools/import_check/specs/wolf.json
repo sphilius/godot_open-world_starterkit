@@ -1,0 +1,12 @@
+{
+	"_about": "What scenes/mobs/wolf.tscn and scripts/mobs/wolf.gd need: faces -Z, sized to the 0.5 x 0.65 x 1.15 m hurtbox, and the six clips wolf.gd plays.",
+	"height": [0.5, 0.8],
+	"length": [0.9, 1.4],
+	"forward": "-z",
+	"max_bones": 64,
+	"surfaces": 3,
+	"max_triangles": 5000,
+	"animations": ["idle", "walk", "run", "bite", "hurt", "death"],
+	"loops": ["idle", "walk", "run"],
+	"no_loops": ["bite", "hurt", "death"]
+}

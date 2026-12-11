@@ -45,6 +45,9 @@ xvfb-run -a "$GODOT" --rendering-method gl_compatibility --rendering-driver open
   `"$GODOT" --headless --path . --import` and
   `"$GODOT" --headless --path . --script res://tools/build_character_scenes.gd`. Re-run after
   changing AttackData timings. Scenes inherit the GLBs; don't hand-edit the generated ones.
+- Before wiring in any new Blender export, run `bash tools/import_check.sh <file.glb>
+  [--spec=tools/import_check/specs/<asset>.json]`: a headless PASS/WARN/FAIL report on scale,
+  pivot, up axis, materials, skeleton and clips (`tools/import_check/README.md`).
 - The wolf is still a placeholder from `tools/build_placeholder_rigs.gd`; rebuild with
   `"$GODOT" --headless --path . --script res://tools/build_placeholder_rigs.gd`. Its scene
   re-exports in a new order even when nothing changed: `git checkout` it if so.
