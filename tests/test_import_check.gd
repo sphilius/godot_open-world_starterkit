@@ -125,3 +125,25 @@ func test_broken_track_and_missing_clip_fail() -> void:
 	check(ImportCheck.FAIL in _levels(renamed, "animations/walk"), "track to a missing bone not caught:\n" + _messages(renamed))
 	var missing: RefCounted = ImportCheck.new({"animations": ["walk", "attack"]}).run(add_to_stage(_rigged_asset(0.0, true)))
 	check(ImportCheck.FAIL in _levels(missing, "animations"), "missing 'attack' clip not caught")
+
+
+## A rig whose head bone sits `head_z` metres from the pelvis along z.
+func _quadruped(head_z: float) -> Node3D:
+	var root := _box_asset()
+	var skeleton := Skeleton3D.new()
+	skeleton.add_bone("pelvis")
+	skeleton.add_bone("head")
+	skeleton.set_bone_parent(1, 0)
+	skeleton.set_bone_rest(0, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5, 0.0)))
+	skeleton.set_bone_rest(1, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.2, head_z)))
+	root.add_child(skeleton)
+	return root
+
+
+func test_facing_and_length() -> void:
+	var backwards: RefCounted = ImportCheck.new({"forward": "-z"}).run(add_to_stage(_quadruped(0.6)))
+	check(ImportCheck.FAIL in _levels(backwards, "facing"), "+Z-facing rig passed a -z spec:\n" + _messages(backwards))
+	var right_way: RefCounted = ImportCheck.new({"forward": "-z"}).run(add_to_stage(_quadruped(-0.6)))
+	check_eq(_levels(right_way, "facing"), PackedStringArray([ImportCheck.PASS]), "-Z-facing rig")
+	var too_long: RefCounted = ImportCheck.new({"length": [0.9, 1.4]}).run(add_to_stage(_box_asset()))
+	check(ImportCheck.FAIL in _levels(too_long, "scale"), "0.5 m long box passed a 0.9–1.4 m length")

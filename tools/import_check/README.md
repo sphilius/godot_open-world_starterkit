@@ -20,9 +20,10 @@ game project is never touched. About 4 s per asset after Godot is installed.
 |---|---|---|
 | `load` | the scene doesn't load, or has no mesh | |
 | `transforms` | | a mesh, armature or group node keeps a rotation or a non-1 scale (Ctrl+A not applied, wrong up axis) |
-| `scale` | height is outside `spec.height` | no spec, and the largest side is under 5 cm or over 30 m (centimetre export) |
+| `scale` | height is outside `spec.height`, or z length outside `spec.length` | no spec, and the largest side is under 5 cm or over 30 m (centimetre export) |
 | `pivot` | | lowest point isn't on y = 0, or the origin isn't centred under the model in x/z |
 | `up_axis` | the model sits mostly below the floor; with `spec.upright`, height is its smallest side | |
+| `facing` | with `spec.forward`, the head bone is on the wrong side of the hips (Blender -Y lands on Godot +Z; the kit faces -Z) | no head or hip bone to tell |
 | `materials` | a surface has no material; surface count ≠ `spec.surfaces` | a plain white untextured material (a custom node chain that didn't export) |
 | `textures` | a texture doesn't load; the file has images but no material got one | |
 | `budget` | triangles over `spec.max_triangles` | |
@@ -38,6 +39,8 @@ A spec is a JSON object; every key is optional. See `specs/wolf.json`.
 | Key | Meaning |
 |---|---|
 | `height` | `[min, max]` metres, rest pose |
+| `length` | `[min, max]` metres along z. Size against the game's collision (hurtbox, capsule), not real life |
+| `forward` | `"-z"` or `"+z"`: the way the head must point. `head_bones` / `hip_bones` override the bone names it looks for |
 | `upright` | `true` for things that stand (people, trees, doors): fails if lying down |
 | `surfaces` | exact surface count |
 | `max_triangles`, `max_bones`, `blend_shapes` | budgets and minimums |
@@ -60,6 +63,10 @@ need eyes in Blender.
 - Body bounce on the hips, not the root → root-motion warning
 - Not checked: modifiers applied, cel shading rebuilt in Godot, alpha clip on foliage, Closest
   sampling on palette textures, baked high-poly detail.
+
+Clips have one track per *moving* bone (Godot drops still ones), so fewer tracks than bones is
+normal and isn't checked. Blender palette values are linear; Godot's albedo shows the sRGB value
+(0.42 → 0.68). Both render the same.
 
 ## Using the checker from GDScript
 

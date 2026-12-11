@@ -6,7 +6,9 @@ extends RefCounted
 ##   load        the imported scene instantiates and holds at least one mesh
 ##   transforms  mesh, armature and group nodes carry no leftover rotation or scale
 ##               (Ctrl+A not applied in Blender, or the wrong up axis on export)
-##   scale       rest-pose bounds are a plausible size in metres, or inside spec.height
+##   scale       rest-pose bounds are a plausible size in metres, or inside spec.height and
+##               spec.length (z extent): size it against the game's collision, not the world
+##   facing      with spec.forward ("-z" or "+z"), the head bone is on that side of the hips
 ##   pivot       the origin sits at the base: lowest point on y = 0, centred in x/z
 ##   up_axis     the model is never mostly below the floor, and with spec.upright (people,
 ##               trees, props that stand) height isn't its smallest side
@@ -96,6 +98,7 @@ func run(root: Node, source_state: GLTFState = null) -> RefCounted:
 		_check_budget(meshes)
 		_check_blend_shapes(meshes, source_state)
 	_check_skeletons(meshes, skeletons)
+	_check_facing(root, skeletons)
 	_check_animations(players, source_state)
 	return self
 
@@ -181,6 +184,15 @@ func _check_scale(bounds: AABB) -> void:
 			add(FAIL, "scale", "height %.3f m is outside the expected %.2f–%.2f m" % [size.y, lo, hi])
 		else:
 			add(PASS, "scale", "height %.3f m within %.2f–%.2f m (size %s m)" % [size.y, lo, hi, _v(size)])
+	var length_range: Variant = spec.get("length")
+	if length_range is Array and (length_range as Array).size() == 2:
+		var short := float(length_range[0])
+		var long := float(length_range[1])
+		if size.z < short or size.z > long:
+			add(FAIL, "scale", "length (z) %.3f m is outside the expected %.2f–%.2f m" % [size.z, short, long])
+		else:
+			add(PASS, "scale", "length (z) %.3f m within %.2f–%.2f m" % [size.z, short, long])
+	if height_range != null or length_range != null:
 		return
 	var largest := size[size.max_axis_index()]
 	if largest < float(spec.min_size):
@@ -373,6 +385,46 @@ func _check_skeletons(meshes: Array[MeshInstance3D], skeletons: Array[Skeleton3D
 		add(WARN, "skeleton", "%d leaf bone(s) no skin uses (Deform off and Deformation Bones Only, unless they're sockets): %s" % [unused.size(), ", ".join(_first(unused, 8))])
 	if not control.is_empty():
 		add(WARN, "skeleton", "bones named like control/IK rig bones: %s" % ", ".join(_first(control, 8)))
+
+
+# --- Facing --------------------------------------------------------------------------------
+
+## Bone names tried, in order, for the front and the middle of the body.
+const HEAD_BONES: Array[String] = ["head", "neck", "jaw"]
+const HIP_BONES: Array[String] = ["pelvis", "hips", "hip", "spine", "root"]
+
+## With spec.forward, the head must sit on the forward side of the hips. Godot's glTF import
+## turns Blender's -Y forward into +Z; the kit's characters face -Z.
+func _check_facing(root: Node, skeletons: Array[Skeleton3D]) -> void:
+	var forward: Variant = spec.get("forward")
+	if forward == null:
+		return
+	var sign := -1.0 if str(forward).begins_with("-") else 1.0
+	var head := _bone_position(root, skeletons, spec.get("head_bones", HEAD_BONES))
+	var hips := _bone_position(root, skeletons, spec.get("hip_bones", HIP_BONES))
+	if head.is_empty() or hips.is_empty():
+		add(WARN, "facing", "couldn't find head and hip bones to tell the facing (set head_bones / hip_bones in the spec)")
+		return
+	var dz: float = (head.position as Vector3).z - (hips.position as Vector3).z
+	var faces := "+z" if dz > 0.0 else "-z"
+	if absf(dz) < 0.01:
+		add(WARN, "facing", "%s and %s are level in z; can't tell the facing" % [head.name, hips.name])
+	elif signf(dz) != sign:
+		add(FAIL, "facing", "faces %s (%s is %.2f m from %s in z), expected %s: turn it 180° (wrapper scene, or export with the other forward)" % [faces, head.name, dz, hips.name, forward])
+	else:
+		add(PASS, "facing", "faces %s (%s ahead of %s)" % [faces, head.name, hips.name])
+
+
+func _bone_position(root: Node, skeletons: Array[Skeleton3D], names: Array) -> Dictionary:
+	var root_inverse := (root as Node3D).global_transform.affine_inverse() if root is Node3D else Transform3D.IDENTITY
+	for wanted in names:
+		for skeleton in skeletons:
+			for bone in skeleton.get_bone_count():
+				var bone_name := skeleton.get_bone_name(bone)
+				if bone_name.to_lower().begins_with(str(wanted).to_lower()):
+					var at := root_inverse * skeleton.global_transform * skeleton.get_bone_global_rest(bone).origin
+					return {"name": bone_name, "position": at}
+	return {}
 
 
 # --- Animations ----------------------------------------------------------------------------
