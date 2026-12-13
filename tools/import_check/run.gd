@@ -3,8 +3,11 @@ extends SceneTree
 ## tools/import_check.sh, which stages the file into a scratch project and imports it first.
 ##
 ##   godot --headless --path <project> --script res://tools/import_check/run.gd -- \
-##       <asset> [--spec=<file.json>] [--json=<report.json>] [--strict] [--runtime]
+##       <asset> [--spec=<file.json>] [--json=<report.json>] [--strict] [--runtime] [--source=<file.glb>]
 ##
+## <asset> can also be a .tscn that inherits a GLB (a wrapper that turns or scales it); its root
+## transform counts for size, pivot and facing. --source names the GLB to compare clips against
+## (defaults to the asset itself when that's a .glb/.gltf).
 ## <asset> is a res:// path to an imported .glb/.gltf (or a .tscn that inherits one): it's
 ## loaded through Godot's importer, so import settings and -loop hints apply. With --runtime,
 ## or an absolute path outside the project, the file is read with GLTFDocument at run time
@@ -26,6 +29,7 @@ func _main() -> void:
 	var json_path := ""
 	var strict := false
 	var runtime := false
+	var source_arg := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--spec="):
 			spec_path = arg.get_slice("=", 1)
@@ -33,6 +37,8 @@ func _main() -> void:
 			json_path = arg.get_slice("=", 1)
 		elif arg == "--strict":
 			strict = true
+		elif arg.begins_with("--source="):
+			source_arg = arg.get_slice("=", 1)
 		elif arg == "--runtime":
 			runtime = true
 		elif not arg.begins_with("--"):
@@ -50,10 +56,11 @@ func _main() -> void:
 			return
 		spec = parsed
 
-	var source_path := ProjectSettings.globalize_path(asset) if asset.begins_with("res://") else asset
+	var source := source_arg if not source_arg.is_empty() else asset
+	var source_path := ProjectSettings.globalize_path(source) if source.begins_with("res://") else source
 	var source_state: GLTFState = null
 	var source_root: Node = null
-	if asset.get_extension().to_lower() in ["glb", "gltf"]:
+	if source.get_extension().to_lower() in ["glb", "gltf"]:
 		source_state = GLTFState.new()
 		if GLTFDocument.new().append_from_file(source_path, source_state) != OK:
 			printerr("couldn't parse %s as glTF" % source_path)

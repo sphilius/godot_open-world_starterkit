@@ -8,7 +8,13 @@ export mistake worth a look. Exit code 1 on any FAIL (or any WARN with `--strict
 bash tools/import_check.sh path/to/wolf.glb --spec=tools/import_check/specs/wolf.json
 bash tools/import_check.sh path/to/prop.glb --json=/tmp/prop_report.json --strict
 bash tools/import_check.sh res://assets/characters/grunt/grunt.glb      # already in this project
+# the scene the game instances, when an inherited wrapper turns or scales the GLB:
+bash tools/import_check.sh res://assets/characters/wolf_pipeline/wolf_pipeline_model.tscn \
+    --source=res://assets/characters/wolf_pipeline/wolf_pipeline.glb --spec=tools/import_check/specs/wolf.json
 ```
+
+Size, pivot and facing include the root's own transform, so a wrapper's turn and scale count.
+Check the raw GLB to judge the Blender export, the wrapper to judge what the game gets.
 
 A file outside the project is copied, with its `.import` sidecar if it has one (so your import
 settings apply), into a scratch Godot project in `$TMPDIR`, imported, checked, and deleted. The

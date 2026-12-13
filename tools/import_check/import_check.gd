@@ -23,7 +23,9 @@ extends RefCounted
 ##   budget      triangle count under spec.max_triangles
 ##
 ## Usage: `ImportCheck.new(spec).run(scene_root, source_state)` with the scene root already
-## inside the tree (global transforms are read). `source_state` is an optional GLTFState of
+## inside the tree (global transforms are read). Size, pivot and facing include the root's own
+## transform, so pass an inherited wrapper scene (.tscn) to check what the game uses; the
+## transforms check skips the root for the same reason. `source_state` is an optional GLTFState of
 ## the same file, used to tell what the import dropped. Read `results` and `failed()`.
 ## CLI: tools/import_check.sh (stages a copy into a scratch project, imports, runs run.gd).
 
@@ -123,11 +125,16 @@ func _count_nodes(node: Node) -> int:
 	return total
 
 
-## Rest-pose bounds of every mesh in the root's space (skinned meshes use their bind pose).
+## Measurements are in the space the root is placed in, so a wrapper scene whose root carries
+## a turn and a scale (an inherited scene of the GLB) is measured as the game will see it.
+func _parent_inverse(root: Node) -> Transform3D:
+	var parent := root.get_parent()
+	return (parent as Node3D).global_transform.affine_inverse() if parent is Node3D else Transform3D.IDENTITY
+
+
+## Rest-pose bounds of every mesh in the root's parent space (skinned meshes use their bind pose).
 func _bounds(root: Node, meshes: Array[MeshInstance3D]) -> AABB:
-	var root_inverse := Transform3D.IDENTITY
-	if root is Node3D:
-		root_inverse = (root as Node3D).global_transform.affine_inverse()
+	var root_inverse := _parent_inverse(root)
 	var bounds := AABB()
 	var first := true
 	for mesh in meshes:
@@ -419,7 +426,7 @@ func _check_facing(root: Node, skeletons: Array[Skeleton3D]) -> void:
 
 
 func _bone_position(root: Node, skeletons: Array[Skeleton3D], names: Array) -> Dictionary:
-	var root_inverse := (root as Node3D).global_transform.affine_inverse() if root is Node3D else Transform3D.IDENTITY
+	var root_inverse := _parent_inverse(root)
 	for wanted in names:
 		for skeleton in skeletons:
 			for bone in skeleton.get_bone_count():

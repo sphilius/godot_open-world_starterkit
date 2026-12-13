@@ -154,3 +154,14 @@ func test_skin_without_skeleton_fails() -> void:
 	(root.get_node("Body") as MeshInstance3D).skin = Skin.new()
 	var check: RefCounted = ImportCheck.new().run(add_to_stage(root))
 	check(ImportCheck.FAIL in _levels(check, "skeleton"), "skinned mesh with no skeleton passed:\n" + _messages(check))
+
+
+func test_wrapper_root_transform_counts() -> void:
+	# An inherited scene turns a +Z-facing, too-big rig to face -Z at 0.62 scale on its root.
+	var wrapper := _quadruped(0.6)
+	wrapper.rotation_degrees.y = 180.0
+	wrapper.scale = Vector3.ONE * 0.62
+	var check: RefCounted = ImportCheck.new({"forward": "-z", "height": [0.55, 0.7]}).run(add_to_stage(wrapper))
+	check_eq(_levels(check, "facing"), PackedStringArray([ImportCheck.PASS]), "wrapper turn ignored:\n" + _messages(check))
+	check_eq(_levels(check, "scale"), PackedStringArray([ImportCheck.PASS]), "wrapper scale ignored:\n" + _messages(check))
+	check_eq(_levels(check, "transforms"), PackedStringArray([ImportCheck.PASS]), "wrapper root flagged as leftover")
