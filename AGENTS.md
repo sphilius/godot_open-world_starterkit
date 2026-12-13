@@ -45,9 +45,14 @@ xvfb-run -a "$GODOT" --rendering-method gl_compatibility --rendering-driver open
   `"$GODOT" --headless --path . --import` and
   `"$GODOT" --headless --path . --script res://tools/build_character_scenes.gd`. Re-run after
   changing AttackData timings. Scenes inherit the GLBs; don't hand-edit the generated ones.
-- The wolf is still a placeholder from `tools/build_placeholder_rigs.gd`; rebuild with
-  `"$GODOT" --headless --path . --script res://tools/build_placeholder_rigs.gd`. Its scene
-  re-exports in a new order even when nothing changed: `git checkout` it if so.
+- The wolf (`scenes/mobs/wolf.tscn`) uses `assets/characters/wolf_pipeline/wolf_pipeline_model.tscn`,
+  which inherits `wolf_pipeline.glb` from game-dev-starter-kit `pipeline3d/blender`
+  (build_lowpoly_creature `preset=wolf`, then quadruped_rig with
+  `clips=["idle","walk","run","bite","hurt","death"]`, then export_for_godot). The wrapper turns it
+  to face -Z and scales it 0.62; the `.import` file loops idle, walk and run. If `wolf_bite.tres`
+  timings change, re-export with matching `bite_frames` / `bite_contact_frame`.
+  `tests/test_pipeline_wolf.gd` checks all of it. The old placeholder (`assets/characters/wolf/`,
+  `tools/build_placeholder_rigs.gd`) is no longer used by the game.
 - New behaviour gets a test in `tests/test_<topic>.gd` (`extends "res://tests/test_case.gd"`;
   `await load_world()` for the real world, `add_to_stage()` for a bare stage). Check that the
   test fails without the change.
