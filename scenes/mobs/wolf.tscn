@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/mobs/wolf.gd" id="1_wolf"]
-[ext_resource type="PackedScene" path="res://assets/characters/wolf/wolf_model.tscn" id="2_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/wolf_pipeline/wolf_pipeline_model.tscn" id="2_model"]
 [ext_resource type="Script" path="res://scripts/combat/health_component.gd" id="3_health"]
 [ext_resource type="Script" path="res://scripts/combat/hurtbox.gd" id="4_hurtbox"]
 [ext_resource type="Script" path="res://scripts/combat/hitbox.gd" id="5_hitbox"]
