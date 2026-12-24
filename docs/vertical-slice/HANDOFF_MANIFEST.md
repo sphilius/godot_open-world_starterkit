@@ -87,6 +87,8 @@ class_name PlayerController extends CharacterBody3D
   func get_move_direction() -> Vector3; func get_facing() -> Vector3; func get_planar_speed() -> float
 
 class_name Wolf extends CharacterBody3D       # group "enemies"; enum State { WANDER, CHASE, BITE, STAGGER, DEAD }
+  @export director: PackDirector; prowl_speed := 3.2   # no director: always closes in
+  func home() -> Vector3; func investigate(point: Vector3) -> void   # a hint to look, never a chase
 ```
 
 Input actions: `move_forward/back/left/right`, `jump`, `sprint`, `attack` (light), `attack_heavy`,
@@ -210,6 +212,10 @@ class_name CombatDirector extends Node        # one per encounter (real-time lea
   func slot_direction(index: int, player: Node3D) -> Vector3            # evenly spaced; the gap sits behind the player (camera side)
   func register(enemy: Node3D) -> void; func unregister(enemy: Node3D) -> void   # unregister releases the token
   static func view_forward(player: Node3D) -> Vector3                   # camera yaw if the player has one, else its facing
+class_name PackDirector extends CombatDirector # "PackDirector" in main.tscn, paces the valley's wolves
+  @export pack: Node; max_pressure := 3.0; bite_cost := 1.0; refill_rate := 0.45; mercy_refill := 0.4; mercy_time := 3.0; low_health_ratio := 0.3
+  @export quiet_time := 14.0; call_range := 32.0; call_error := 7.0
+  var pressure: float; func is_merciful() -> bool; func call_wolf() -> Wolf   # request_attack_token also spends bite_cost
 class_name EnemyCombo extends Resource         # strikes: Array[AttackData], played on one token
 class_name EnemyCombatController extends CharacterBody3D   # group "enemies"; target = first node in group "player"
   signal telegraph_glint(position: Vector3, is_unblockable: bool); signal defeated; signal executed(by: Node3D)

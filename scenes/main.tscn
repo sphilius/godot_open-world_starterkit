@@ -13,6 +13,7 @@
 [ext_resource type="Script" path="res://scripts/debug/dev_hud.gd" id="11_hud"]
 [ext_resource type="Script" path="res://scripts/world/navigation_baker.gd" id="12_nav"]
 [ext_resource type="PackedScene" path="res://scenes/mobs/wolf.tscn" id="13_wolf"]
+[ext_resource type="Script" path="res://scripts/ai/pack_director.gd" id="13_pack"]
 [ext_resource type="Script" path="res://scripts/ui/player_hud.gd" id="14_player_hud"]
 [ext_resource type="Script" path="res://scripts/ui/touch/touch_controls.gd" id="15_touch"]
 [ext_resource type="Material" path="res://resources/environment/golden_hour_procedural_sky.tres" id="16_compat_sky"]
@@ -123,6 +124,12 @@ position = Vector3(30, 8, -20)
 
 [node name="Wolf4" parent="Wolves" instance=ExtResource("13_wolf")]
 position = Vector3(-28, 8, -30)
+
+[node name="PackDirector" type="Node" parent="." node_paths=PackedStringArray("pack")]
+script = ExtResource("13_pack")
+max_attack_tokens = 1
+ring_radius = 4.5
+pack = NodePath("../Wolves")
 
 [node name="Courtyard" parent="." instance=ExtResource("31_courtyard")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1, -80)

@@ -6,6 +6,8 @@ extends CharacterBody3D
 ##           `wander_radius` of home.
 ## CHASE   : the player entered the detection Area3D (10 m), so run at them and stop at
 ##           `chase_stop_distance`. Leaving the area drops back to WANDER.
+##           With a PackDirector, only the wolf holding its attack token closes in. The others
+##           prowl at their ring slot and ask for the token once their cooldown is over.
 ## BITE    : in range, facing the player, cooldown ready. A telegraphed wind-up (it keeps
 ##           tracking the player), then a lunge while the jaw Hitbox is active (AttackData
 ##           `bite`). Hitting the wolf during the wind-up cancels the bite.
@@ -35,6 +37,12 @@ enum State { WANDER, CHASE, BITE, STAGGER, DEAD }
 @export var bite_cooldown := Vector2(1.4, 2.2)
 ## A bite opening within this distance of where the player started a dodge offers a perfect dodge.
 @export var strike_reach := 3.0
+
+@export_group("Pack")
+## Paces the pack's attacks. Without one, the wolf always closes in.
+@export var director: PackDirector
+## Speed while circling at the ring slot, and while following up a call (m/s).
+@export var prowl_speed := 3.2
 
 @export_group("Motion")
 @export var acceleration := 14.0
@@ -67,6 +75,7 @@ var _bite_offered := false                       # this bite already offered its
 var _bite_cooldown_left := 0.0
 var _wander_timer := 0.0
 var _repath_timer := 0.0
+var _searching := false                          # following up the director's hint
 var _meshes: Array[Node] = []
 
 
@@ -83,6 +92,28 @@ func _ready() -> void:
 	reaction.stagger_ended.connect(_on_stagger_ended)
 	bite_hitbox.source = self
 	anim.play(&"idle")
+
+
+func _exit_tree() -> void:
+	if _director():
+		_director().unregister(self)
+
+
+## Where the wolf lives: the centre of its wander area.
+func home() -> Vector3:
+	return _home
+
+
+## Go and look around `point`. It's only a wander target: the wolf still has to sense the player.
+func investigate(point: Vector3) -> void:
+	if state != State.WANDER:
+		return
+	var map := agent.get_navigation_map()
+	if NavigationServer3D.map_get_iteration_id(map) == 0:
+		return
+	agent.target_position = NavigationServer3D.map_get_closest_point(map, point)
+	_searching = true
+	_wander_timer = global_position.distance_to(point) / prowl_speed + 2.0
 
 
 func _physics_process(delta: float) -> void:
@@ -107,8 +138,9 @@ func _tick_wander(delta: float) -> void:
 	_wander_timer -= delta
 	if _wander_timer <= 0.0:
 		_wander_timer = wander_interval
+		_searching = false
 		_pick_wander_point()
-	_steer(walk_speed, delta)
+	_steer(prowl_speed if _searching else walk_speed, delta)
 
 
 func _tick_chase(delta: float) -> void:
@@ -117,6 +149,9 @@ func _tick_chase(delta: float) -> void:
 		return
 	_bite_cooldown_left -= delta
 	_repath_timer -= delta
+	if _director() and not _may_attack():
+		_prowl(delta)
+		return
 	if _repath_timer <= 0.0:
 		_repath_timer = repath_interval
 		agent.target_position = _target.global_position
@@ -132,6 +167,31 @@ func _tick_chase(delta: float) -> void:
 	else:
 		# Arrival: cap speed so braking at `acceleration` ends exactly at the stop distance (v = √(2·a·d)).
 		_steer(minf(run_speed, sqrt(2.0 * acceleration * gap)), delta)
+
+
+## Holds the director's token, or gets it now: cooldown over and already on the ring.
+func _may_attack() -> bool:
+	if _director().has_attack_token(self):
+		return true
+	var offset := _target.global_position - global_position
+	offset.y = 0.0
+	return _bite_cooldown_left <= 0.0 and offset.length() <= _director().ring_radius + 1.5 \
+			and _director().request_attack_token(self)
+
+
+## No token: head for the ring slot, then stand there and stare the player down.
+func _prowl(delta: float) -> void:
+	var spot := _director().get_flank_position(self, _target)
+	if _repath_timer <= 0.0:
+		_repath_timer = repath_interval
+		agent.target_position = spot
+	var to_spot := spot - global_position
+	to_spot.y = 0.0
+	if to_spot.length() > agent.target_desired_distance + 0.2:
+		_steer(run_speed if to_spot.length() > 5.0 else prowl_speed, delta)
+	else:
+		_steer(0.0, delta)
+		_face(_target.global_position - global_position, delta)
 
 
 func _start_bite() -> void:
@@ -189,10 +249,27 @@ func _offer_perfect_dodge() -> void:
 func _end_bite() -> void:
 	bite_hitbox.set_active(false)
 	_bite_cooldown_left = randf_range(bite_cooldown.x, bite_cooldown.y)
+	if _director():
+		_director().release_attack_token(self)         # back to the ring
+
+
+func _enter_chase() -> void:
+	state = State.CHASE
+	_searching = false
+	_repath_timer = 0.0
+	if _director():
+		_director().register(self)
+
+
+## The director, or null once it's gone (the scene may free it first).
+func _director() -> PackDirector:
+	return director if is_instance_valid(director) else null
 
 
 func _enter_wander() -> void:
 	state = State.WANDER
+	if _director():
+		_director().unregister(self)                   # releases a held token too
 	_target = null
 	_target_health = null
 	_wander_timer = 0.0                                # choose a fresh point right away
@@ -255,8 +332,7 @@ func _on_detection_entered(body: Node3D) -> void:
 		_target = body
 		_target_health = HealthComponent.resolve(body)
 		if state == State.WANDER:
-			state = State.CHASE
-			_repath_timer = 0.0
+			_enter_chase()
 
 
 func _on_detection_exited(body: Node3D) -> void:
@@ -278,6 +354,8 @@ func _on_stagger_started(type: StringName) -> void:
 		return
 	if state == State.BITE:
 		_end_bite()                                    # interrupted mid-bite (or parried)
+	elif _director():
+		_director().release_attack_token(self)         # hit on the way in: someone else's turn
 	state = State.STAGGER
 	# One hurt clip for every type; the heavier ones play it slower.
 	anim.speed_scale = 1.0 if type in [&"front", &"back", &"left", &"right"] else 0.5
@@ -289,7 +367,7 @@ func _on_stagger_ended() -> void:
 	if state != State.STAGGER:
 		return
 	if is_instance_valid(_target):
-		state = State.CHASE
+		_enter_chase()
 	else:
 		_enter_wander()
 
@@ -297,6 +375,8 @@ func _on_stagger_ended() -> void:
 func _on_died(_hit: HitInfo) -> void:
 	state = State.DEAD
 	reaction.clear()
+	if _director():
+		_director().unregister(self)
 	bite_hitbox.set_active(false)
 	remove_from_group(&"enemies")
 	# Collision changes are deferred: we are inside the katana's physics callback.
