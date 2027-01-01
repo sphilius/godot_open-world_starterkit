@@ -223,7 +223,7 @@ Recommendations are marked ⭐. Nothing past M0 should start until D1–D5 are a
 
 ### 5.2 Combat depth decisions (playtest 1, approved 2026-09-27)
 
-After the first full playtest (Victory, 36 min, 4 deaths, 2 parries) Sasha asked for Wukong/God of
+After the first full playtest (Victory, 36 min, 4 deaths, 2 parries) the owner asked for Wukong/God of
 War-style defence: perfect dodges, parry counters, blocking that wears equipment down, and enemies
 that defend themselves. Built in three phases, one PR each, A → B → C (D19).
 
@@ -303,7 +303,7 @@ rig. The runbook's order puts art at step 02, which would idle the code track fo
 
 ---
 
-## 7. Checklist: What You (Sasha) Need to Provide
+## 7. Checklist: What the Owner Needs to Provide
 
 ### 7.1 Approve
 - [ ] Decisions D1–D14 (§5). The ⭐ defaults stand unless you override them.
